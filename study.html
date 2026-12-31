@@ -72,7 +72,6 @@ let all = [];        // 이번 학습 대상 전체
 let deck = [];       // 실제로 도는 카드
 let idx = 0, step = 0;
 let shuffle = LESSON === "all" || LESSON === "review";
-let slow = false;
 let result = { ok: 0, ng: 0 };
 let started = false;
 
@@ -113,13 +112,11 @@ function startScreen() {
     <div class="opts">
       <button id="o-order" class="${shuffle ? "" : "on"}">順番</button>
       <button id="o-shuf"  class="${shuffle ? "on" : ""}">シャッフル</button>
-      <button id="o-slow"  class="${slow ? "on" : ""}">ゆっくり音声</button>
     </div>
     <button class="go" id="o-go">スタート</button>
     <div class="hint">カードをタップすると次に進みます</div>`;
   $("o-order").onclick = e => { e.stopPropagation(); shuffle = false; startScreen(); };
   $("o-shuf").onclick  = e => { e.stopPropagation(); shuffle = true;  startScreen(); };
-  $("o-slow").onclick  = e => { e.stopPropagation(); slow = !slow;    startScreen(); };
   $("o-go").onclick    = e => { e.stopPropagation(); begin(all); };
 }
 
@@ -228,7 +225,6 @@ function play() {
   const src = deck[idx].audio;
   if (!src) return;
   if (loaded !== src) { player.src = src; loaded = src; }
-  player.playbackRate = slow ? 0.75 : 1;
   player.currentTime = 0;
   player.play().catch(() => {});
 }
