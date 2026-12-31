@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗記カード</title>
+<style>
+body { margin:0; padding:16px 12px 40px; background:#f0f2f5; font-family:sans-serif; color:#333; }
+.wrap { max-width:480px; margin:0 auto; }
+h1 { font-size:1.3rem; text-align:center; margin:8px 0 18px; }
+.preview { background:#fff3cd; border:1px solid #e0c060; border-radius:8px; padding:8px; font-size:.85rem; text-align:center; margin-bottom:12px; }
+.sec { background:white; border-radius:16px; box-shadow:0 4px 12px rgba(0,0,0,.06); padding:14px; margin-bottom:16px; }
+.sec h2 { font-size:1.05rem; margin:0 0 4px; }
+.sec p { font-size:.8rem; color:#777; margin:0 0 10px; }
+.grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+a.btn { display:block; text-decoration:none; text-align:center; padding:12px 4px; border-radius:10px;
+        background:#eef3ff; color:#2a4fa0; font-weight:bold; font-size:1.05rem; position:relative; }
+a.btn small { display:block; font-size:.65rem; font-weight:normal; color:#667; margin-top:2px; }
+a.btn.all { grid-column:span 2; background:#3b6fd8; color:white; }
+a.btn.all small { color:#dfe7fb; }
+a.btn.review { grid-column:span 2; background:#fdeeee; color:#c03b3b; }
+a.btn.review small { color:#a66; }
+a.btn.done::after { content:"✓"; position:absolute; top:3px; right:6px; font-size:.75rem; color:#2e9b5b; }
+.empty { text-align:center; color:#888; padding:40px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title"></h1>
+  <div id="preview" class="preview" style="display:none">プレビュー表示中（まだ公開されていません）</div>
+  <div id="menu"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const SECTIONS = [
+  { mode: "meaning", title: "1. 意味あて",   desc: "韓国語の文 → 日本語の意味" },
+  { mode: "listen",  title: "2. 聞き取り",   desc: "音声 → 韓国語の文 → 日本語の意味" },
+  { mode: "word",    title: "3. 単語",       desc: "韓国語の単語 → 日本語の意味" }
+];
+
+document.getElementById("title").innerText = KC.C.title || "暗記カード";
+if (KC.PREVIEW) document.getElementById("preview").style.display = "block";
+
+const marks = KC.loadMarks();
+const menu = document.getElementById("menu");
+let shown = 0;
+
+SECTIONS.forEach(sec => {
+  const list = KC.published(sec.mode);
+  if (!list.length) return;
+  shown++;
+  const div = document.createElement("div");
+  div.className = "sec";
+  let html = `<h2>${sec.title}</h2><p>${sec.desc}</p><div class="grid">`;
+  let ngTotal = 0;
+  list.forEach(no => {
+    const cs = KC.cards(sec.mode, no);
+    const ok = cs.filter(c => marks[c.id] === 1).length;
+    ngTotal += cs.filter(c => marks[c.id] === 0).length;
+    const done = cs.length && ok === cs.length ? " done" : "";
+    html += `<a class="btn${done}" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=${no}`)}">${no}<small>${ok}/${cs.length}</small></a>`;
+  });
+  html += `<a class="btn all" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=all`)}">シャッフル<small>全体から出題</small></a>`;
+  html += `<a class="btn review" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=review`)}">×だけ復習<small>${ngTotal}枚</small></a>`;
+  html += `</div>`;
+  div.innerHTML = html;
+  menu.appendChild(div);
+});
+
+if (!shown) menu.innerHTML = '<div class="empty">まだ公開されている課はありません。</div>';
+</script>
+</body>
+</html>

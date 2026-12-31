@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>관리자 페이지</title>
+<style>
+body { margin:0; padding:16px; background:#f5f6f8; font-family:sans-serif; color:#333; }
+.wrap { max-width:980px; margin:0 auto; }
+h1 { font-size:1.3rem; margin:0 0 4px; }
+.note { font-size:.85rem; color:#666; margin-bottom:14px; line-height:1.6; }
+.status { background:#fff3cd; border:1px solid #e0c060; border-radius:8px; padding:8px 12px; font-size:.85rem; margin-bottom:12px; }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:0; }
+.tabs button { border:1px solid #ccc; border-bottom:none; border-radius:8px 8px 0 0; background:#e9ebef; padding:9px 14px; font-size:.95rem; cursor:pointer; }
+.tabs button.on { background:white; font-weight:bold; }
+.panel { background:white; border:1px solid #ccc; border-radius:0 8px 8px 8px; padding:16px; }
+button { font-size:.9rem; padding:6px 10px; border:1px solid #bbb; border-radius:6px; background:white; cursor:pointer; }
+button.primary { background:#3b6fd8; color:white; border-color:#3b6fd8; }
+button.danger { color:#c03b3b; border-color:#e3a3a3; }
+table { border-collapse:collapse; width:100%; }
+th, td { border:1px solid #ddd; padding:5px; font-size:.9rem; vertical-align:top; }
+th { background:#f0f2f5; }
+td.c { text-align:center; }
+input[type=text], textarea { width:100%; box-sizing:border-box; font-size:.9rem; padding:4px; border:1px solid #ccc; border-radius:4px; font-family:inherit; }
+textarea { resize:vertical; min-height:2.2em; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+.row label { font-size:.9rem; }
+h3 { font-size:1rem; margin:20px 0 6px; }
+.small { font-size:.8rem; color:#777; }
+pre { background:#f7f7f7; border:1px solid #ddd; padding:10px; white-space:pre-wrap; font-size:.85rem; max-height:320px; overflow:auto; }
+.mv button { padding:2px 6px; font-size:.8rem; }
+.hidden { display:none; }
+@media (max-width:700px) {
+  table.stack tr:first-child { display:none; }
+  table.stack tr { display:block; border:1px solid #ddd; border-radius:8px; margin-bottom:10px; padding:6px; }
+  table.stack td { display:block; border:none; padding:3px 2px; }
+  table.stack td::before { content:attr(data-label); display:block; font-size:.75rem; color:#888; }
+  table.stack td.c { text-align:left; font-weight:bold; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>관리자 페이지</h1>
+  <div class="note">
+    여기서 바꾼 내용은 이 브라우저에만 임시 저장됩니다. 학생 화면에 반영하려면
+    <b>내보내기</b>에서 <code>config.js</code>(공개 설정) 또는 <code>data.js</code>(문장·단어)를 다운로드해서
+    GitHub의 같은 이름 파일과 바꿔 올리세요.
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="tabs">
+    <button data-tab="pub" class="on">공개 설정</button>
+    <button data-tab="edit">내용 편집</button>
+    <button data-tab="files">파일 목록·클로바용</button>
+    <button data-tab="export">내보내기</button>
+  </div>
+
+  <!-- 공개 설정 -->
+  <div class="panel" id="tab-pub">
+    <div class="row">
+      <button onclick="presetRange(11,16)">1학기 (11~16과)</button>
+      <button onclick="presetRange(17,24)">2학기 (17~24과)</button>
+      <button onclick="presetAll(true)">전부 공개</button>
+      <button onclick="presetAll(false)">전부 비공개</button>
+    </div>
+    <table id="pubTable"></table>
+    <h3>기타 설정</h3>
+    <div class="row"><label style="width:9em">첫 페이지 제목</label><input type="text" id="cfgTitle" style="flex:1"></div>
+    <div class="row"><label style="width:9em">파일 폴더</label><input type="text" id="cfgDir" style="flex:1" placeholder='비워 두면 페이지와 같은 곳 (예: media/)'></div>
+    <div class="row"><label style="width:9em">이미지 확장자</label><input type="text" id="cfgImg" style="width:6em">
+                     <label style="margin-left:16px">음성 확장자</label><input type="text" id="cfgAud" style="width:6em"></div>
+  </div>
+
+  <!-- 내용 편집 -->
+  <div class="panel hidden" id="tab-edit">
+    <div class="row">
+      <label>과 선택</label><select id="lessonSel"></select>
+      <button onclick="addLesson()">+ 새 과 추가</button>
+      <button class="danger" onclick="delLesson()">이 과 삭제</button>
+    </div>
+    <div class="row"><label style="width:5em">과 제목</label><input type="text" id="lessonTitle" style="flex:1"></div>
+
+    <h3>본문 문장 (카드 1장 = 1줄)</h3>
+    <div class="small">이미지·음성 칸을 비워 두면 회색 글씨의 기본 이름을 씁니다. 순서를 바꾸면 기본 이름의 번호도 바뀝니다.</div>
+    <table id="sentTable" class="stack"></table>
+    <div class="row"><button onclick="addRow('sentences')">+ 문장 추가</button></div>
+
+    <h3>단어</h3>
+    <table id="wordTable" class="stack"></table>
+    <div class="row"><button onclick="addRow('words')">+ 단어 추가</button></div>
+    <details>
+      <summary class="small" style="cursor:pointer">여러 단어를 한꺼번에 추가</summary>
+      <div class="small" style="margin:6px 0">한 줄에 한 단어씩, 「한국어 ⇥ 일본어 ⇥ 한자」를 탭(또는 / )으로 구분해서 붙여 넣으세요. 엑셀에서 3열을 복사해 와도 됩니다.</div>
+      <textarea id="bulk" rows="5" placeholder="회사원	会社員	会社員&#10;아뇨	いいえ"></textarea>
+      <div class="row"><button onclick="bulkAdd()">추가하기</button></div>
+    </details>
+  </div>
+
+  <!-- 파일 목록 -->
+  <div class="panel hidden" id="tab-files">
+    <div class="row"><label>과 선택</label><select id="fileSel"></select></div>
+    <h3>준비할 파일 이름</h3>
+    <pre id="fileList"></pre>
+    <h3>클로바더빙에 붙여 넣을 본문 (위에서부터 1, 2, 3 …)</h3>
+    <div class="row"><button onclick="copy('clovaSent')">복사</button></div>
+    <pre id="clovaSent"></pre>
+    <h3>클로바더빙에 붙여 넣을 단어</h3>
+    <div class="row"><button onclick="copy('clovaWord')">복사</button></div>
+    <pre id="clovaWord"></pre>
+  </div>
+
+  <!-- 내보내기 -->
+  <div class="panel hidden" id="tab-export">
+    <div class="row">
+      <button onclick="preview()">학생 화면 미리보기</button>
+      <span class="small">GitHub에 올리기 전에 이 브라우저에서 결과를 확인합니다.</span>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="download('config')">config.js 다운로드</button>
+      <span class="small">공개 설정만 바꿨을 때 (학기 바뀔 때)</span>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="download('data')">data.js 다운로드</button>
+      <span class="small">문장·단어를 고치거나 추가했을 때</span>
+    </div>
+    <div class="row">
+      <button class="danger" onclick="discard()">임시 저장 버리기</button>
+      <span class="small">지금 GitHub에 올라가 있는 상태로 되돌립니다.</span>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="config.js"></script>
+<script>
+// ===== 상태 =====
+const clone = o => JSON.parse(JSON.stringify(o));
+let data, cfg, dirty = false;
+
+function load() {
+  let d = null, c = null;
+  try {
+    d = localStorage.getItem("kc_draft_data");
+    c = localStorage.getItem("kc_draft_config");
+  } catch (e) {}
+  data = d ? JSON.parse(d) : clone(window.LESSONS || []);
+  cfg  = c ? JSON.parse(c) : clone(window.CONFIG || {});
+  dirty = !!(d || c);
+  ["meaning", "listening", "words"].forEach(k => cfg[k] = cfg[k] || []);
+}
+function save() {
+  dirty = true;
+  try {
+    localStorage.setItem("kc_draft_data", JSON.stringify(data));
+    localStorage.setItem("kc_draft_config", JSON.stringify(cfg));
+  } catch (e) {}
+  showStatus();
+}
+function showStatus() {
+  $("status").innerText = dirty
+    ? "임시 저장된 변경 사항이 있습니다. 내보내기에서 다운로드해 GitHub에 올려야 학생 화면에 반영됩니다."
+    : "지금 GitHub에 올라가 있는 내용과 같습니다.";
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const sorted = () => data.slice().sort((a, b) => a.no - b.no);
+
+// ===== 탭 =====
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  ["pub", "edit", "files", "export"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  if (b.dataset.tab === "pub") renderPub();
+  if (b.dataset.tab === "edit") renderEdit();
+  if (b.dataset.tab === "files") renderFiles();
+});
+
+// ===== 공개 설정 =====
+const COLS = [["meaning", "1. 意味あて"], ["listening", "2. 聞き取り"], ["words", "3. 単語"]];
+function renderPub() {
+  let h = `<tr><th>과</th><th>제목</th>${COLS.map(([k, n]) =>
+    `<th>${n}<br><button onclick="colAll('${k}',true)">전부</button> <button onclick="colAll('${k}',false)">해제</button></th>`).join("")}</tr>`;
+  sorted().forEach(l => {
+    h += `<tr><td class="c">${l.no}</td><td>${esc(l.title)}</td>` +
+      COLS.map(([k]) => `<td class="c"><input type="checkbox" ${cfg[k].includes(l.no) ? "checked" : ""}
+        onchange="togglePub('${k}',${l.no},this.checked)"></td>`).join("") + `</tr>`;
+  });
+  $("pubTable").innerHTML = h;
+  $("cfgTitle").value = cfg.title || "";
+  $("cfgDir").value = cfg.mediaDir || "";
+  $("cfgImg").value = cfg.imgExt || "png";
+  $("cfgAud").value = cfg.audioExt || "mp3";
+}
+function togglePub(k, no, on) {
+  cfg[k] = cfg[k].filter(x => x !== no);
+  if (on) cfg[k].push(no);
+  cfg[k].sort((a, b) => a - b);
+  save();
+}
+function colAll(k, on) { cfg[k] = on ? sorted().map(l => l.no) : []; save(); renderPub(); }
+function presetRange(a, b) {
+  const nos = sorted().map(l => l.no).filter(n => n >= a && n <= b);
+  COLS.forEach(([k]) => cfg[k] = nos.slice());
+  save(); renderPub();
+}
+function presetAll(on) { COLS.forEach(([k]) => colAll(k, on)); }
+$("cfgTitle").oninput = e => { cfg.title = e.target.value; save(); };
+$("cfgDir").oninput   = e => { cfg.mediaDir = e.target.value; save(); };
+$("cfgImg").oninput   = e => { cfg.imgExt = e.target.value.replace(/^\./, ""); save(); };
+$("cfgAud").oninput   = e => { cfg.audioExt = e.target.value.replace(/^\./, ""); save(); };
+
+// ===== 내용 편집 =====
+let cur = null;
+function fillSelect(sel, keep) {
+  sel.innerHTML = sorted().map(l => `<option value="${l.no}">${l.no}과 ${esc(l.title)}</option>`).join("");
+  if (keep != null && data.some(l => l.no === keep)) sel.value = keep;
+}
+function lessonObj() { return data.find(l => l.no === Number(cur)); }
+const defName = (kind, i) => {
+  const dir = cfg.mediaDir || "";
+  if (kind === "img") return `${dir}${cur}-${i + 1}.${cfg.imgExt || "png"}`;
+  if (kind === "audio") return `${dir}${cur}-${i + 1}.${cfg.audioExt || "mp3"}`;
+  return `${dir}${cur}-w${i + 1}.${cfg.audioExt || "mp3"}`;
+};
+
+function renderEdit() {
+  if (cur == null && data.length) cur = sorted()[0].no;
+  fillSelect($("lessonSel"), Number(cur));
+  const l = lessonObj();
+  if (!l) { $("sentTable").innerHTML = ""; $("wordTable").innerHTML = ""; return; }
+  $("lessonTitle").value = l.title || "";
+
+  let h = `<tr><th style="width:2em">#</th><th>한국어</th><th>일본어</th><th style="width:9em">이미지</th><th style="width:9em">음성</th><th style="width:6.5em"></th></tr>`;
+  (l.sentences || []).forEach((s, i) => {
+    h += `<tr><td class="c">${i + 1}</td>
+      <td><textarea onchange="setF('sentences',${i},'ko',this.value)">${esc(s.ko)}</textarea></td>
+      <td><textarea onchange="setF('sentences',${i},'ja',this.value)">${esc(s.ja)}</textarea></td>
+      <td><input type="text" value="${esc(s.img)}" placeholder="${defName("img", i)}" onchange="setF('sentences',${i},'img',this.value)"></td>
+      <td><input type="text" value="${esc(s.audio)}" placeholder="${defName("audio", i)}" onchange="setF('sentences',${i},'audio',this.value)"></td>
+      <td class="mv"><button onclick="mv('sentences',${i},-1)">↑</button><button onclick="mv('sentences',${i},1)">↓</button><button class="danger" onclick="del('sentences',${i})">✕</button></td></tr>`;
+  });
+  $("sentTable").innerHTML = h;
+
+  h = `<tr><th style="width:2em">#</th><th>한국어</th><th>일본어</th><th style="width:7em">한자</th><th style="width:9em">음성</th><th style="width:6.5em"></th></tr>`;
+  (l.words || []).forEach((w, i) => {
+    h += `<tr><td class="c">${i + 1}</td>
+      <td><input type="text" value="${esc(w.ko)}" onchange="setF('words',${i},'ko',this.value)"></td>
+      <td><input type="text" value="${esc(w.ja)}" onchange="setF('words',${i},'ja',this.value)"></td>
+      <td><input type="text" value="${esc(w.kanji)}" onchange="setF('words',${i},'kanji',this.value)"></td>
+      <td><input type="text" value="${esc(w.audio)}" placeholder="${defName("word", i)}" onchange="setF('words',${i},'audio',this.value)"></td>
+      <td class="mv"><button onclick="mv('words',${i},-1)">↑</button><button onclick="mv('words',${i},1)">↓</button><button class="danger" onclick="del('words',${i})">✕</button></td></tr>`;
+  });
+  $("wordTable").innerHTML = h;
+  labelTable($("sentTable")); labelTable($("wordTable"));
+}
+function labelTable(t) {
+  const heads = [...t.rows[0].cells].map(c => c.innerText);
+  [...t.rows].slice(1).forEach(r => [...r.cells].forEach((c, k) => c.dataset.label = heads[k]));
+}
+$("lessonSel").onchange = e => { cur = Number(e.target.value); renderEdit(); };
+$("lessonTitle").onchange = e => { lessonObj().title = e.target.value; save(); };
+
+function setF(list, i, f, v) {
+  const o = lessonObj()[list][i];
+  v = v.trim();
+  if (v) o[f] = v; else if (f === "ko" || f === "ja") o[f] = ""; else delete o[f];
+  save();
+}
+function mv(list, i, d) {
+  const a = lessonObj()[list], j = i + d;
+  if (j < 0 || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]];
+  save(); renderEdit();
+}
+function del(list, i) {
+  if (!confirm("삭제할까요?")) return;
+  lessonObj()[list].splice(i, 1);
+  save(); renderEdit();
+}
+function addRow(list) {
+  const l = lessonObj();
+  (l[list] = l[list] || []).push({ ko: "", ja: "" });
+  save(); renderEdit();
+}
+function bulkAdd() {
+  const l = lessonObj();
+  const lines = $("bulk").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  lines.forEach(line => {
+    const p = line.split(line.includes("\t") ? "\t" : "/").map(s => s.trim());
+    const w = { ko: p[0] || "", ja: p[1] || "" };
+    if (p[2]) w.kanji = p[2];
+    (l.words = l.words || []).push(w);
+  });
+  $("bulk").value = "";
+  save(); renderEdit();
+}
+function addLesson() {
+  const n = Number(prompt("추가할 과 번호를 입력하세요", (Math.max(0, ...data.map(l => l.no)) + 1)));
+  if (!n) return;
+  if (data.some(l => l.no === n)) { alert("이미 있는 과입니다."); return; }
+  data.push({ no: n, title: "", sentences: [], words: [] });
+  cur = n; save(); renderEdit();
+}
+function delLesson() {
+  if (!confirm(`${cur}과를 통째로 삭제할까요?`)) return;
+  data = data.filter(l => l.no !== Number(cur));
+  ["meaning", "listening", "words"].forEach(k => cfg[k] = cfg[k].filter(x => x !== Number(cur)));
+  cur = data.length ? sorted()[0].no : null;
+  save(); renderEdit();
+}
+
+// ===== 파일 목록 =====
+function renderFiles() {
+  const sel = $("fileSel");
+  const keep = sel.value;
+  sel.innerHTML = `<option value="all">전체</option>` + sorted().map(l => `<option value="${l.no}">${l.no}과</option>`).join("");
+  sel.value = keep || "all";
+  const targets = sel.value === "all" ? sorted() : sorted().filter(l => l.no === Number(sel.value));
+  const dir = cfg.mediaDir || "", ie = cfg.imgExt || "png", ae = cfg.audioExt || "mp3";
+  let files = "", cs = "", cw = "";
+  targets.forEach(l => {
+    files += `■ ${l.no}과\n`;
+    (l.sentences || []).forEach((s, i) => {
+      files += `  ${s.img || `${dir}${l.no}-${i + 1}.${ie}`}   ${s.audio || `${dir}${l.no}-${i + 1}.${ae}`}   ${s.ko}\n`;
+      cs += s.ko + "\n";
+    });
+    (l.words || []).forEach((w, i) => {
+      files += `  ${w.audio || `${dir}${l.no}-w${i + 1}.${ae}`}   ${w.ko}\n`;
+      cw += w.ko.replace(/^~/, "") + "\n";
+    });
+    files += "\n";
+  });
+  $("fileList").innerText = files;
+  $("clovaSent").innerText = cs;
+  $("clovaWord").innerText = cw;
+}
+$("fileSel").onchange = renderFiles;
+function copy(id) {
+  navigator.clipboard.writeText($(id).innerText).then(() => alert("복사했습니다."), () => alert("복사하지 못했습니다. 직접 선택해서 복사해 주세요."));
+}
+
+// ===== 내보내기 =====
+function cleanData() {
+  return sorted().map(l => ({
+    no: l.no, title: l.title || "",
+    sentences: (l.sentences || []).filter(s => s.ko || s.ja).map(s => {
+      const o = { ko: s.ko, ja: s.ja };
+      if (s.img) o.img = s.img; if (s.audio) o.audio = s.audio;
+      return o;
+    }),
+    words: (l.words || []).filter(w => w.ko || w.ja).map(w => {
+      const o = { ko: w.ko, ja: w.ja };
+      if (w.kanji) o.kanji = w.kanji; if (w.audio) o.audio = w.audio; if (w.img) o.img = w.img;
+      return o;
+    })
+  }));
+}
+function download(kind) {
+  let text, name;
+  if (kind === "config") {
+    name = "config.js";
+    text = "// 공개 설정 (admin.html 에서 만든 파일)\nwindow.CONFIG = " + JSON.stringify(cfg, null, 2).replace(/\[\s+([\d,\s]+?)\s+\]/g, (m, a) => "[" + a.replace(/\s+/g, " ").trim() + "]") + ";\n";
+  } else {
+    name = "data.js";
+    const body = cleanData().map(l => "  " + JSON.stringify(l, null, 2).replace(/\n/g, "\n  ")).join(",\n");
+    text = "// 교과서 내용 데이터 (admin.html 에서 만든 파일)\nwindow.LESSONS = [\n" + body + "\n];\n";
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function preview() {
+  try {
+    localStorage.setItem("kc_draft_data", JSON.stringify(cleanData()));
+    localStorage.setItem("kc_draft_config", JSON.stringify(cfg));
+  } catch (e) {}
+  window.open("index.html?preview=1", "_blank");
+}
+function discard() {
+  if (!confirm("임시 저장한 변경 사항을 모두 버릴까요?")) return;
+  try { localStorage.removeItem("kc_draft_data"); localStorage.removeItem("kc_draft_config"); } catch (e) {}
+  load(); cur = null; showStatus(); renderPub(); renderEdit();
+}
+
+load();
+showStatus();
+renderPub();
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗記カード</title>
+<style>
+body { margin:0; padding:10px 0 24px; background:#f0f2f5; font-family:sans-serif; color:#333;
+       display:flex; flex-direction:column; align-items:center; min-height:100vh; box-sizing:border-box; }
+.bar { width:92%; max-width:420px; display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+button { font-size:.95rem; padding:7px 10px; border:1px solid #ccc; border-radius:8px; background:white; color:#333; cursor:pointer; }
+button.on { background:#3b6fd8; color:white; border-color:#3b6fd8; }
+.progress { color:#555; font-size:.95rem; }
+.card { width:92%; max-width:420px; min-height:460px; background:white; border-radius:20px;
+        box-shadow:0 10px 20px rgba(0,0,0,.1); display:flex; flex-direction:column; align-items:center;
+        justify-content:center; text-align:center; padding:18px; box-sizing:border-box; cursor:pointer;
+        transition:transform .15s; user-select:none; -webkit-user-select:none; }
+.card:active { transform:scale(.985); }
+.card img { max-width:100%; max-height:260px; border-radius:10px; margin-bottom:12px; pointer-events:none; }
+.card.flow { justify-content:flex-start; }
+.txt { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.ko { font-size:1.6rem; font-weight:bold; line-height:1.5; word-break:keep-all; }
+.ko.small { font-size:1.1rem; color:#888; font-weight:normal; margin-bottom:6px; }
+.word .ko { font-size:2.3rem; }
+.word .ko.small { font-size:1.2rem; }
+.ja { font-size:1.35rem; line-height:1.6; color:#1f4fae; }
+.kanji { margin-top:8px; font-size:1.05rem; color:#b5462f; }
+.hint { color:#999; margin-top:16px; font-size:.8rem; }
+.listen-icon { font-size:3.5rem; margin:10px 0; }
+.grade { display:flex; gap:12px; margin-top:12px; width:92%; max-width:420px; }
+.grade button { flex:1; font-size:1.15rem; padding:13px; }
+.ok { border-color:#2e9b5b; color:#2e9b5b; }
+.ng { border-color:#d24b4b; color:#d24b4b; }
+.start h2 { margin:0 0 8px; font-size:1.3rem; }
+.start .sub { color:#666; margin-bottom:18px; }
+.opts { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:22px; }
+.go { font-size:1.2rem; padding:14px 34px; background:#3b6fd8; color:white; border:none; border-radius:30px; }
+.result .num { font-size:1.2rem; margin:6px 0; }
+.result .btns { display:flex; flex-direction:column; gap:10px; margin-top:20px; width:80%; }
+.result .btns button { padding:12px; font-size:1.05rem; }
+.hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <button onclick="goMenu()">メニュー</button>
+  <span class="progress" id="progress"></span>
+  <span>
+    <button id="prevBtn" onclick="prev()">◀</button>
+    <button id="sndBtn" onclick="play()">🔊</button>
+  </span>
+</div>
+
+<div class="card" id="card" onclick="tap()"></div>
+
+<div class="grade hidden" id="grade">
+  <button class="ng" onclick="grade(false)">× まだ</button>
+  <button class="ok" onclick="grade(true)">○ 覚えた</button>
+</div>
+
+<script src="data.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+const MODE = ["meaning", "listen", "word"].includes(P.get("mode")) ? P.get("mode") : "meaning";
+const LESSON = P.get("lesson") || "all";
+const MODE_NAME = { meaning: "意味あて", listen: "聞き取り", word: "単語" }[MODE];
+
+let all = [];        // 이번 학습 대상 전체
+let deck = [];       // 실제로 도는 카드
+let idx = 0, step = 0;
+let shuffle = LESSON === "all" || LESSON === "review";
+let slow = false;
+let result = { ok: 0, ng: 0 };
+let started = false;
+
+const $ = id => document.getElementById(id);
+const player = new Audio();
+let loaded = "";
+
+function buildAll() {
+  const marks = KC.loadMarks();
+  if (LESSON === "all" || LESSON === "review") {
+    all = KC.published(MODE).flatMap(no => KC.cards(MODE, no));
+    if (LESSON === "review") all = all.filter(c => marks[c.id] === 0);
+  } else {
+    all = KC.cards(MODE, LESSON);
+  }
+}
+
+function label() {
+  if (LESSON === "all") return `シャッフル（全体）・${MODE_NAME}`;
+  if (LESSON === "review") return `×だけ復習・${MODE_NAME}`;
+  return `${LESSON}課・${MODE_NAME}`;
+}
+
+// ===== 시작 화면 (휴대폰은 첫 탭이 있어야 소리가 남) =====
+function startScreen() {
+  started = false;
+  setBar(false);
+  $("grade").classList.add("hidden");
+  const c = $("card");
+  c.className = "card start";
+  if (!all.length) {
+    c.innerHTML = `<h2>${label()}</h2><div class="sub">${LESSON === "review" ? "×のカードはありません 🎉" : "カードがありません"}</div>`;
+    return;
+  }
+  c.innerHTML = `
+    <h2>${label()}</h2>
+    <div class="sub">${all.length}枚</div>
+    <div class="opts">
+      <button id="o-order" class="${shuffle ? "" : "on"}">順番</button>
+      <button id="o-shuf"  class="${shuffle ? "on" : ""}">シャッフル</button>
+      <button id="o-slow"  class="${slow ? "on" : ""}">ゆっくり音声</button>
+    </div>
+    <button class="go" id="o-go">スタート</button>
+    <div class="hint">カードをタップすると次に進みます</div>`;
+  $("o-order").onclick = e => { e.stopPropagation(); shuffle = false; startScreen(); };
+  $("o-shuf").onclick  = e => { e.stopPropagation(); shuffle = true;  startScreen(); };
+  $("o-slow").onclick  = e => { e.stopPropagation(); slow = !slow;    startScreen(); };
+  $("o-go").onclick    = e => { e.stopPropagation(); begin(all); };
+}
+
+function begin(list) {
+  deck = list.slice();
+  if (shuffle) {
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  idx = 0;
+  result = { ok: 0, ng: 0 };
+  started = true;
+  // 첫 탭 안에서 오디오를 한 번 깨워 둠 (iPhone 대책)
+  player.src = loaded = deck[0].audio;
+  player.load();
+  show();
+}
+
+function setBar(on) {
+  $("prevBtn").style.visibility = on ? "visible" : "hidden";
+  $("sndBtn").style.visibility = on ? "visible" : "hidden";
+  $("progress").innerText = on ? `${idx + 1} / ${deck.length}` : "";
+}
+
+// ===== 카드 =====
+function imgTag(c) {
+  return c.img ? `<img src="${c.img}" alt="" onerror="this.remove()">` : "";
+}
+function esc(s) { return String(s).replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch])); }
+
+function show() {
+  step = 0;
+  $("grade").classList.add("hidden");
+  setBar(true);
+  render();
+  if (MODE === "listen" || MODE === "word") play();
+}
+
+function render() {
+  const c = deck[idx];
+  const card = $("card");
+  card.className = "card flow" + (MODE === "word" ? " word" : "");
+  let body = "";
+
+  if (MODE === "meaning") {
+    if (step === 0) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">タップで意味を表示</div>`;
+    else            body += `<div class="ja">${esc(c.ja)}</div>`;
+  } else if (MODE === "listen") {
+    if (step === 0) body += (c.img ? "" : `<div class="listen-icon">🎧</div>`) + `<div class="hint">よく聞いて、タップで文を表示</div>`;
+    else if (step === 1) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">タップで意味を表示</div>`;
+    else body += `<div class="ja">${esc(c.ja)}</div>`;
+  } else { // word
+    if (step === 0) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">タップで意味を表示</div>`;
+    else body += `<div class="ko small">${esc(c.ko)}</div><div class="ja">${esc(c.ja)}</div>` +
+                 (c.kanji ? `<div class="kanji">漢字：${esc(c.kanji)}</div>` : "");
+  }
+  card.innerHTML = imgTag(c) + `<div class="txt">${body}</div>`;
+  const last = step === lastStep();
+  $("grade").classList.toggle("hidden", !last);
+}
+
+function lastStep() { return MODE === "listen" ? 2 : 1; }
+
+function tap() {
+  if (!started) return;
+  if (step < lastStep()) {
+    step++;
+    render();
+  } else {
+    next();   // 평가하지 않고 넘어가기
+  }
+}
+
+function grade(ok) {
+  KC.mark(deck[idx].id, ok);
+  ok ? result.ok++ : result.ng++;
+  next();
+}
+
+function next() {
+  idx++;
+  if (idx >= deck.length) finish();
+  else show();
+}
+
+function prev() {
+  if (!started || idx === 0) return;
+  idx--;
+  show();
+}
+
+function play() {
+  if (!started || !deck[idx]) return;
+  const src = deck[idx].audio;
+  if (!src) return;
+  if (loaded !== src) { player.src = src; loaded = src; }
+  player.playbackRate = slow ? 0.75 : 1;
+  player.currentTime = 0;
+  player.play().catch(() => {});
+}
+
+// ===== 결과 =====
+function finish() {
+  started = false;
+  setBar(false);
+  $("grade").classList.add("hidden");
+  const ngList = deck.filter(c => KC.loadMarks()[c.id] === 0);
+  const c = $("card");
+  c.className = "card result";
+  c.innerHTML = `
+    <h2>おつかれさま！</h2>
+    <div class="num">○ 覚えた：${result.ok}</div>
+    <div class="num">× まだ：${result.ng}</div>
+    <div class="btns">
+      <button id="r-again">もう一度</button>
+      ${ngList.length ? `<button id="r-ng">×だけもう一度（${ngList.length}枚）</button>` : ""}
+      <button id="r-menu">メニューに戻る</button>
+    </div>`;
+  $("r-again").onclick = e => { e.stopPropagation(); begin(all); };
+  if (ngList.length) $("r-ng").onclick = e => { e.stopPropagation(); begin(ngList); };
+  $("r-menu").onclick = e => { e.stopPropagation(); goMenu(); };
+}
+
+function goMenu() { location.href = KC.withPreview("index.html"); }
+
+buildAll();
+startScreen();
+</script>
+</body>
+</html>
