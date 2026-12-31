@@ -20,6 +20,7 @@ a.btn.all { grid-column:span 2; background:#3b6fd8; color:white; }
 a.btn.all small { color:#dfe7fb; }
 a.btn.review { grid-column:span 2; background:#fdeeee; color:#c03b3b; }
 a.btn.review small { color:#a66; }
+a.btn.wide { grid-column:span 2; font-size:.95rem; }
 a.btn.done::after { content:"✓"; position:absolute; top:3px; right:6px; font-size:.75rem; color:#2e9b5b; }
 .empty { text-align:center; color:#888; padding:40px 0; }
 </style>
@@ -38,7 +39,8 @@ a.btn.done::after { content:"✓"; position:absolute; top:3px; right:6px; font-s
 const SECTIONS = [
   { mode: "meaning", title: "1. 意味あて",   desc: "韓国語の文 → 日本語の意味" },
   { mode: "listen",  title: "2. 聞き取り",   desc: "音声 → 韓国語の文 → 日本語の意味" },
-  { mode: "word",    title: "3. 単語",       desc: "韓国語の単語 → 日本語の意味" }
+  { mode: "word",    title: "3. 単語",       desc: "韓国語の単語 → 日本語の意味" },
+  { mode: "speak",   title: "4. 質問に答えよう", desc: "質問を聞いて、韓国語で答えてみよう" }
 ];
 
 document.getElementById("title").innerText = KC.C.title || "暗記カード";
@@ -61,8 +63,11 @@ SECTIONS.forEach(sec => {
     const ok = cs.filter(c => marks[c.id] === 1).length;
     ngTotal += cs.filter(c => marks[c.id] === 0).length;
     const done = cs.length && ok === cs.length ? " done" : "";
-    html += `<a class="btn${done}" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=${no}`)}">${no}<small>${ok}/${cs.length}</small></a>`;
+    const name = sec.mode === "speak" ? (KC.speakSet(no).title || no) : no;
+    const wide = sec.mode === "speak" ? " wide" : "";
+    html += `<a class="btn${done}${wide}" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=${no}`)}">${name}<small>${ok}/${cs.length}</small></a>`;
   });
+  if (sec.mode !== "speak" || list.length > 1)
   html += `<a class="btn all" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=all`)}">シャッフル<small>全体から出題</small></a>`;
   html += `<a class="btn review" href="${KC.withPreview(`study.html?mode=${sec.mode}&lesson=review`)}">×だけ復習<small>${ngTotal}枚</small></a>`;
   html += `</div>`;

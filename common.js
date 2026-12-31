@@ -8,7 +8,9 @@
     try {
       const d = localStorage.getItem("kc_draft_data");
       const c = localStorage.getItem("kc_draft_config");
+      const sp = localStorage.getItem("kc_draft_speak");
       if (d) window.LESSONS = JSON.parse(d);
+      if (sp) window.SPEAK = JSON.parse(sp);
       if (c) window.CONFIG = JSON.parse(c);
     } catch (e) {}
   }
@@ -16,6 +18,7 @@
   const C = window.CONFIG || {};
   const dir = C.mediaDir || "";
 
+  function speakSet(id) { return (window.SPEAK || []).find(s => s.id === String(id)); }
   function lesson(no) { return (window.LESSONS || []).find(l => l.no === Number(no)); }
 
   function sentImg(no, i, s)   { const l = lesson(no) || {}; return s.img || `${dir}${no}-${i + 1}.${l.imgExt || C.imgExt || "png"}`; }
@@ -35,6 +38,15 @@
 
   // 모드별로 그 과의 카드 목록 만들기
   function cards(mode, no) {
+    if (mode === "speak") {
+      const s = speakSet(no);
+      if (!s) return [];
+      const sd = C.speakDir || "";
+      return (s.items || []).map((it, i) => ({
+        id: `s:${s.id}:${i}`, no: s.id, ko: it.ko, ja: it.ja, kanji: "", img: it.img || "",
+        audio: it.audio || `${sd}${s.id}-${String(i + 1).padStart(2, "0")}.${C.audioExt || "mp3"}`
+      }));
+    }
     const l = lesson(no);
     if (!l) return [];
     if (mode === "word") {
@@ -51,10 +63,11 @@
   }
 
   function published(mode) {
+    if (mode === "speak") return (C.speak || []).map(String).filter(id => speakSet(id));
     const key = mode === "listen" ? "listening" : mode === "word" ? "words" : "meaning";
     return (C[key] || []).filter(no => lesson(no)).sort((a, b) => a - b);
   }
 
-  window.KC = { PREVIEW, C, lesson, cards, published, loadMarks, mark,
+  window.KC = { PREVIEW, C, lesson, speakSet, cards, published, loadMarks, mark,
                 withPreview: url => PREVIEW ? url + (url.includes("?") ? "&" : "?") + "preview=1" : url };
 })();

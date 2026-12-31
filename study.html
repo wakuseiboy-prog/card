@@ -20,7 +20,7 @@ button.on { background:#3b6fd8; color:white; border-color:#3b6fd8; }
 .card.flow { justify-content:flex-start; }
 .txt { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .ko { font-size:1.6rem; font-weight:bold; line-height:1.5; word-break:keep-all; }
-.ko.small { font-size:1.1rem; color:#888; font-weight:normal; margin-bottom:6px; }
+.ko.small { font-size:1.15rem; color:#888; font-weight:normal; margin-bottom:6px; }
 .word .ko { font-size:2.3rem; }
 .word .ko.small { font-size:1.2rem; }
 .ja { font-size:1.35rem; line-height:1.6; color:#1f4fae; }
@@ -56,7 +56,7 @@ button.on { background:#3b6fd8; color:white; border-color:#3b6fd8; }
 
 <div class="grade hidden" id="grade">
   <button class="ng" onclick="grade(false)">× まだ</button>
-  <button class="ok" onclick="grade(true)">○ 覚えた</button>
+  <button class="ok" id="okBtn" onclick="grade(true)">○ 覚えた</button>
 </div>
 
 <script src="data.js"></script>
@@ -64,9 +64,9 @@ button.on { background:#3b6fd8; color:white; border-color:#3b6fd8; }
 <script src="common.js"></script>
 <script>
 const P = new URLSearchParams(location.search);
-const MODE = ["meaning", "listen", "word"].includes(P.get("mode")) ? P.get("mode") : "meaning";
+const MODE = ["meaning", "listen", "word", "speak"].includes(P.get("mode")) ? P.get("mode") : "meaning";
 const LESSON = P.get("lesson") || "all";
-const MODE_NAME = { meaning: "意味あて", listen: "聞き取り", word: "単語" }[MODE];
+const MODE_NAME = { meaning: "意味あて", listen: "聞き取り", word: "単語", speak: "質問に答えよう" }[MODE];
 
 let all = [];        // 이번 학습 대상 전체
 let deck = [];       // 실제로 도는 카드
@@ -92,6 +92,7 @@ function buildAll() {
 function label() {
   if (LESSON === "all") return `シャッフル（全体）・${MODE_NAME}`;
   if (LESSON === "review") return `×だけ復習・${MODE_NAME}`;
+  if (MODE === "speak") return (KC.speakSet(LESSON) || {}).title || MODE_NAME;
   return `${LESSON}課・${MODE_NAME}`;
 }
 
@@ -164,7 +165,7 @@ function show() {
   $("grade").classList.add("hidden");
   setBar(true);
   render();
-  if (MODE === "listen" || MODE === "word") play();
+  if (MODE !== "meaning") play();
 }
 
 function render() {
@@ -180,6 +181,9 @@ function render() {
     if (step === 0) body += (c.img ? "" : `<div class="listen-icon">🎧</div>`) + `<div class="hint">よく聞いて、タップで文を表示</div>`;
     else if (step === 1) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">タップで意味を表示</div>`;
     else body += `<div class="ja">${esc(c.ja)}</div>`;
+  } else if (MODE === "speak") {
+    if (step === 0) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">声に出して答えてみよう<br>タップで意味を表示</div>`;
+    else body += `<div class="ko small">${esc(c.ko)}</div><div class="ja">${esc(c.ja)}</div>`;
   } else { // word
     if (step === 0) body += `<div class="ko">${esc(c.ko)}</div><div class="hint">タップで意味を表示</div>`;
     else body += `<div class="ko small">${esc(c.ko)}</div><div class="ja">${esc(c.ja)}</div>` +
@@ -188,6 +192,7 @@ function render() {
   card.innerHTML = imgTag(c) + `<div class="txt">${body}</div>`;
   const last = step === lastStep();
   $("grade").classList.toggle("hidden", !last);
+  $("okBtn").innerText = MODE === "speak" ? "○ 言えた" : "○ 覚えた";
 }
 
 function lastStep() { return MODE === "listen" ? 2 : 1; }
