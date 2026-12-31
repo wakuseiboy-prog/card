@@ -148,7 +148,17 @@ function setBar(on) {
 
 // ===== 카드 =====
 function imgTag(c) {
-  return c.img ? `<img src="${c.img}" alt="" onerror="this.remove()">` : "";
+  return c.img ? `<img src="${c.img}" alt="" onerror="imgFallback(this)">` : "";
+}
+// 그림이 없으면 png ↔ jpg 를 한 번 바꿔 보고, 그래도 없으면 숨김
+function imgFallback(el) {
+  if (!el.dataset.tried) {
+    el.dataset.tried = 1;
+    const s = el.getAttribute("src");
+    if (/\.png$/i.test(s)) { el.src = s.replace(/\.png$/i, ".jpg"); return; }
+    if (/\.jpe?g$/i.test(s)) { el.src = s.replace(/\.jpe?g$/i, ".png"); return; }
+  }
+  el.remove();
 }
 function esc(s) { return String(s).replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch])); }
 

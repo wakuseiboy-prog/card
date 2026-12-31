@@ -5,8 +5,8 @@ window.CONFIG = {
   meaning:   [11, 12, 13, 14, 15, 16],   // 1. 意味あて
   listening: [11, 12, 13, 14, 15, 16],   // 2. 聞き取り
   words:     [11, 12, 13, 14, 15, 16],   // 3. 単語
-  // 이미지·음성 파일이 있는 폴더 ("../" = 한 단계 위 폴더(저장소 맨 위), "" = 이 페이지와 같은 폴더)
-  mediaDir: "../",
+  // 이미지·음성 파일이 있는 폴더 (지금은 korean 저장소에 있는 그림·음성을 씀. "" = 이 페이지와 같은 곳)
+  mediaDir: "https://wakuseiboy-prog.github.io/korean/",
   imgExt: "png",
   audioExt: "mp3"
 };

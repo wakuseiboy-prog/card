@@ -81,6 +81,7 @@ pre { background:#f7f7f7; border:1px solid #ddd; padding:10px; white-space:pre-w
       <button class="danger" onclick="delLesson()">이 과 삭제</button>
     </div>
     <div class="row"><label style="width:5em">과 제목</label><input type="text" id="lessonTitle" style="flex:1"></div>
+    <div class="row"><label>이 과의 그림 확장자</label><input type="text" id="lessonExt" style="width:6em" placeholder="기본값"><span class="small">다른 과와 다를 때만 (예: jpg)</span></div>
 
     <h3>본문 문장 (카드 1장 = 1줄)</h3>
     <div class="small">이미지·음성 칸을 비워 두면 회색 글씨의 기본 이름을 씁니다. 순서를 바꾸면 기본 이름의 번호도 바뀝니다.</div>
@@ -219,7 +220,7 @@ function fillSelect(sel, keep) {
 function lessonObj() { return data.find(l => l.no === Number(cur)); }
 const defName = (kind, i) => {
   const dir = cfg.mediaDir || "";
-  if (kind === "img") return `${dir}${cur}-${i + 1}.${cfg.imgExt || "png"}`;
+  if (kind === "img") return `${dir}${cur}-${i + 1}.${(lessonObj() || {}).imgExt || cfg.imgExt || "png"}`;
   if (kind === "audio") return `${dir}${cur}-${i + 1}.${cfg.audioExt || "mp3"}`;
   return `${dir}${cur}-w${i + 1}.${cfg.audioExt || "mp3"}`;
 };
@@ -230,6 +231,8 @@ function renderEdit() {
   const l = lessonObj();
   if (!l) { $("sentTable").innerHTML = ""; $("wordTable").innerHTML = ""; return; }
   $("lessonTitle").value = l.title || "";
+  $("lessonExt").value = l.imgExt || "";
+  $("lessonExt").placeholder = cfg.imgExt || "png";
 
   let h = `<tr><th style="width:2em">#</th><th>한국어</th><th>일본어</th><th style="width:9em">이미지</th><th style="width:9em">음성</th><th style="width:6.5em"></th></tr>`;
   (l.sentences || []).forEach((s, i) => {
@@ -260,6 +263,11 @@ function labelTable(t) {
 }
 $("lessonSel").onchange = e => { cur = Number(e.target.value); renderEdit(); };
 $("lessonTitle").onchange = e => { lessonObj().title = e.target.value; save(); };
+$("lessonExt").onchange = e => {
+  const v = e.target.value.trim().replace(/^\./, "");
+  if (v) lessonObj().imgExt = v; else delete lessonObj().imgExt;
+  save(); renderEdit();
+};
 
 function setF(list, i, f, v) {
   const o = lessonObj()[list][i];
@@ -322,7 +330,7 @@ function renderFiles() {
   targets.forEach(l => {
     files += `■ ${l.no}과\n`;
     (l.sentences || []).forEach((s, i) => {
-      files += `  ${s.img || `${dir}${l.no}-${i + 1}.${ie}`}   ${s.audio || `${dir}${l.no}-${i + 1}.${ae}`}   ${s.ko}\n`;
+      files += `  ${s.img || `${dir}${l.no}-${i + 1}.${l.imgExt || ie}`}   ${s.audio || `${dir}${l.no}-${i + 1}.${ae}`}   ${s.ko}\n`;
       cs += s.ko + "\n";
     });
     (l.words || []).forEach((w, i) => {
@@ -343,7 +351,7 @@ function copy(id) {
 // ===== 내보내기 =====
 function cleanData() {
   return sorted().map(l => ({
-    no: l.no, title: l.title || "",
+    no: l.no, title: l.title || "", ...(l.imgExt ? { imgExt: l.imgExt } : {}),
     sentences: (l.sentences || []).filter(s => s.ko || s.ja).map(s => {
       const o = { ko: s.ko, ja: s.ja };
       if (s.img) o.img = s.img; if (s.audio) o.audio = s.audio;

@@ -18,7 +18,7 @@
 
   function lesson(no) { return (window.LESSONS || []).find(l => l.no === Number(no)); }
 
-  function sentImg(no, i, s)   { return s.img   || `${dir}${no}-${i + 1}.${C.imgExt || "png"}`; }
+  function sentImg(no, i, s)   { const l = lesson(no) || {}; return s.img || `${dir}${no}-${i + 1}.${l.imgExt || C.imgExt || "png"}`; }
   function sentAudio(no, i, s) { return s.audio || `${dir}${no}-${i + 1}.${C.audioExt || "mp3"}`; }
   function wordAudio(no, i, w) { return w.audio || `${dir}${no}-w${i + 1}.${C.audioExt || "mp3"}`; }
   function wordImg(no, i, w)   { return w.img || ""; }
