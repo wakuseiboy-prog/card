@@ -1,12 +1,10 @@
-// 공개 설정 (관리자 페이지 admin.html 에서 만들어서 이 파일을 바꿔 넣으세요)
+// 공개 설정 (admin.html 에서 만든 파일)
 window.CONFIG = {
-  title: "韓国語の初歩　暗記カード",
-  // 첫 페이지에 보여 줄 과
-  meaning:   [11, 12, 13, 14, 15, 16],   // 1. 意味あて
-  listening: [11, 12, 13, 14, 15, 16],   // 2. 聞き取り
-  words:     [11, 12, 13, 14, 15, 16],   // 3. 単語
-  // 이미지·음성 파일이 있는 폴더 (지금은 korean 저장소에 있는 그림·음성을 씀. "" = 이 페이지와 같은 곳)
-  mediaDir: "https://wakuseiboy-prog.github.io/korean/",
-  imgExt: "png",
-  audioExt: "mp3"
+  "title": "韓国語の初歩　暗記カード",
+  "meaning": [17, 18, 19, 20, 21, 22, 23, 24],
+  "listening": [17, 18, 19, 20, 21, 22, 23, 24],
+  "words": [],
+  "mediaDir": "https://wakuseiboy-prog.github.io/korean/",
+  "imgExt": "png",
+  "audioExt": "mp3"
 };
